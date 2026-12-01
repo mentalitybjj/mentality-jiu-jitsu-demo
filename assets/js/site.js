@@ -38,6 +38,10 @@ var GYMDESK_SIGNUP="https://mentality-jiu-jitsu.gymdesk.com/signup";
      n = class name, s = small line underneath, c = filter (bjj, kids, muaythai).
    - HOLIDAYS: "YYYY-MM-DD":"Name" closes the gym that day. The timetable shows
      the holiday instead of classes and the "next class" box skips it.
+   - CLOSURES: "YYYY-MM-DD":"Name" closes the academy that day for a break
+     (not a public holiday), e.g. Christmas. Shown as "Academy closed".
+   - SPECIAL: "YYYY-MM-DD":{note, list} replaces that day's classes entirely
+     with its own list (same fields as SCHEDULE), e.g. a holiday timetable.
    - CHANGES: one-off tweaks for a single date, e.g. drop a class by name.
    Old dates can simply be deleted once they've passed. Dates are read in
    gym time (Sydney), so visitors in other timezones see the right day. */
@@ -64,6 +68,26 @@ var SCHEDULE_BEFORE={
 var HOLIDAYS={
  "2026-10-05":"Labour Day"
 };
+/* Christmas & New Year 2026: no classes on 12 Dec (Christmas Party),
+   academy closed 23–27 Dec, holiday timetable 28–30 Dec, no classes
+   31 Dec – 3 Jan, regular classes back Monday 4 January.
+   A CLOSURES value is either a name (shown as "Academy closed") or
+   {name, eyebrow, tag, text}: tag is the short label on the day button and
+   text the message, where {d} becomes the date, e.g. "Saturday 12 Dec". */
+var PARTY={name:"Mentality Christmas Party",eyebrow:"Christmas party",tag:"Party",text:"There are no classes on {d} because of the Mentality Christmas Party."};
+var NEWYEAR={name:"New Year break",eyebrow:"No classes",tag:"No classes",text:"There are no classes scheduled on {d}. Enjoy the New Year break."};
+var CLOSURES={
+ "2026-12-12":PARTY,
+ "2026-12-23":"Christmas break","2026-12-24":"Christmas break","2026-12-25":"Christmas break",
+ "2026-12-26":"Christmas break","2026-12-27":"Christmas break",
+ "2026-12-31":NEWYEAR,"2027-01-01":NEWYEAR,"2027-01-02":NEWYEAR,"2027-01-03":NEWYEAR
+};
+var KIDS_HOLIDAY={t:"3:45 – 4:15 pm",h:15.75,n:"Kids BJJ",s:"All ages",c:"kids"};
+var SPECIAL={
+ "2026-12-28":{note:"Christmas holiday timetable",list:[KIDS_HOLIDAY,{t:"5:30 – 6:30 pm",h:17.5,n:"BJJ Open Mat",s:"All members",c:"bjj"},{t:"6:30 – 7:30 pm",h:18.5,n:"Muay Thai",s:"Adults · all levels",c:"muaythai"}]},
+ "2026-12-29":{note:"Christmas holiday timetable",list:[KIDS_HOLIDAY,{t:"4:15 – 5:00 pm",h:16.25,n:"Kids MMA",s:"Kids",c:"kids"},{t:"5:30 – 6:30 pm",h:17.5,n:"Muay Thai",s:"Adults · all levels",c:"muaythai"},{t:"6:30 – 7:30 pm",h:18.5,n:"BJJ Open Mat",s:"All members",c:"bjj"}]},
+ "2026-12-30":{note:"Christmas holiday timetable",list:[KIDS_HOLIDAY,{t:"5:00 – 6:00 pm",h:17,n:"BJJ Open Mat",s:"All members",c:"bjj"}]}
+};
 var CHANGES={
  "2026-10-02":{remove:["Open Mat"],note:"No Open Mat this Friday (2 Oct)"}
 };
@@ -83,11 +107,26 @@ function addDays(d,n){ var x=new Date(d.getFullYear(),d.getMonth(),d.getDate()+n
 function classesOn(d){
   var key=DAYS[(d.getDay()+6)%7], id=ymd(d);
   if(HOLIDAYS[id]) return {key:key,list:[],holiday:HOLIDAYS[id]};
+  if(CLOSURES[id]){
+    var c=CLOSURES[id]; if(typeof c==="string") c={name:c};
+    return {key:key,list:[],holiday:c.name,closure:{
+      eyebrow:c.eyebrow||"Academy closed", tag:c.tag||"Closed",
+      text:c.text||"The academy is closed on {d} for the "+c.name+", so there are no classes that day. Enjoy the break and stay safe."}};
+  }
+  if(SPECIAL[id]) return {key:key,list:SPECIAL[id].list.slice(),note:SPECIAL[id].note||""};
   var base=((id<SCHEDULE_FROM)?SCHEDULE_BEFORE:SCHEDULE)[key]||[];
   var ch=CHANGES[id]||{};
   var list=base.filter(function(s){ return !(ch.remove && ch.remove.indexOf(s.n)>=0); });
   return {key:key,list:list,note:ch.note||""};
 }
+/* seasonal notices: <... data-show-until="YYYY-MM-DD"> is removed from that
+   date on (gym time), so a holiday banner never outstays the holiday */
+(function(){
+  var today=ymd(gymNow());
+  Array.prototype.forEach.call(document.querySelectorAll("[data-show-until]"),function(el){
+    if(today>=el.getAttribute("data-show-until") && el.parentNode) el.parentNode.removeChild(el);
+  });
+})();
 
 /* ---------- INTRO (homepage only) ---------- */
 var intro=document.getElementById("intro"),body=document.body,T=[];
@@ -726,8 +765,8 @@ WEEK.forEach(function(x,i){
   var b=document.createElement("button");
   b.className="day-btn"+(i===0?" today":"")+(x.on.holiday?" holiday":"");
   b.setAttribute("role","tab"); b.dataset.i=i;
-  b.innerHTML=x.on.key+(i===0?' &bull;':'')+'<small>'+x.date.getDate()+" "+MONTHS[x.date.getMonth()]+(x.on.holiday?" &middot; Holiday":"")+'</small>';
-  b.setAttribute("aria-label",FULLDAY[x.on.key]+" "+x.date.getDate()+" "+MONTHS[x.date.getMonth()]+(x.on.holiday?", "+x.on.holiday+" public holiday":""));
+  b.innerHTML=x.on.key+(i===0?' &bull;':'')+'<small>'+x.date.getDate()+" "+MONTHS[x.date.getMonth()]+(x.on.holiday?" &middot; "+(x.on.closure?x.on.closure.tag:"Holiday"):"")+'</small>';
+  b.setAttribute("aria-label",FULLDAY[x.on.key]+" "+x.date.getDate()+" "+MONTHS[x.date.getMonth()]+(x.on.holiday?(x.on.closure?", no classes: "+x.on.holiday:", "+x.on.holiday+" public holiday"):""));
   b.addEventListener("click",function(){ curIdx=i; syncDays(); renderSlots(); });
   daysEl.appendChild(b);
 });
@@ -736,7 +775,9 @@ function renderSlots(){
   var x=WEEK[curIdx], on=x.on, nice=FULLDAY[on.key]+" "+x.date.getDate()+" "+MONTHS[x.date.getMonth()];
   if(on.holiday){
     var next=null; for(var k=1;k<14 && !next;k++){ var nd=addDays(x.date,k), o=classesOn(nd); if(o.list.length) next=FULLDAY[o.key]+" "+nd.getDate()+" "+MONTHS[nd.getMonth()]; }
-    slotsEl.innerHTML='<div class="tt-holiday"><p class="eyebrow">Public holiday</p><h3>'+on.holiday+'</h3><p>The gym is closed on '+nice+' for the public holiday, so there are no classes that day. Enjoy the long weekend.'+(next?' Classes are back on '+next+'.':'')+'</p></div>';
+    slotsEl.innerHTML = on.closure
+      ? '<div class="tt-holiday"><p class="eyebrow">'+on.closure.eyebrow+'</p><h3>'+on.holiday+'</h3><p>'+on.closure.text.replace("{d}",nice)+(next?' Classes are back on '+next+'.':'')+'</p></div>'
+      : '<div class="tt-holiday"><p class="eyebrow">Public holiday</p><h3>'+on.holiday+'</h3><p>The gym is closed on '+nice+' for the public holiday, so there are no classes that day. Enjoy the long weekend.'+(next?' Classes are back on '+next+'.':'')+'</p></div>';
     return;
   }
   var list=on.list.filter(function(s){return curFilter==="all"||s.c===curFilter});
