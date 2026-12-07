@@ -652,7 +652,7 @@ footer.site{border-top:1px solid var(--line);padding:44px 0 110px;background:var
 .mosaic-glass .ph.gl-on img{opacity:0}
 .mosaic-glass .ph.gl-on{cursor:none}
 .mosaic-glass .ph.gl-on:hover img{transform:none}
-.mosaic-glass figcaption::before{counter-increment:fig;content:counter(fig,decimal-leading-zero) " / 21";display:inline-block;margin-right:12px;color:var(--fg);opacity:.55}
+.mosaic-glass figcaption::before{counter-increment:fig;content:counter(fig,decimal-leading-zero) " / 20";display:inline-block;margin-right:12px;color:var(--fg);opacity:.55}
 
 
 /* ============ FILM REVEAL (portrait program videos) ============
