@@ -954,6 +954,9 @@ html.intro-seen #intro{display:none!important}
 .photo-row .fig{flex:var(--ar) 1 0;min-width:0}
 .photo-row .fig .ph{height:auto;aspect-ratio:var(--ar)}
 @media(max-width:700px){.photo-row{display:grid;grid-template-columns:1fr;gap:22px}}
+.photo-row.gym-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.photo-row.gym-grid .fig{flex:none;width:auto}
+.photo-row.gym-grid .fig .ph{aspect-ratio:4/3}
 
 /* ============ MOBILE POLISH ============
    Minimum readable size for the small mono labels, and comfortable tap
